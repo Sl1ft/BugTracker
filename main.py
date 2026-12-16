@@ -138,62 +138,39 @@ def fetch_issues(con, project_id: Optional[int] = None, stage: Optional[Stage] =
         res.append(issue)
     return res
 
+def project_exists(project_id: int, con) -> bool:
+    cur = con.cursor()
+
+    project = cur.execute('Select 1 From projects Where project_id = ?', (project_id,)).fetchone()
+    if project:
+        return True
+    return False
+
+def user_exists(user_id: int, con) -> bool:
+    cur = con.cursor()
+
+    user = cur.execute('Select 1 From users Where user_id = ?', (user_id,)).fetchone()
+
+    if user:
+        return True
+    return False
+
+def user_in_project(user_id: int, project_id: int, con) -> bool:
+    cur = con.cursor()
+
+    result = cur.execute('Select 1 From project_members Where user_id = ? And project_id = ?', (user_id, project_id)).fetchone()
+
+    if result:
+        return True
+    return False
+
 
 app = FastAPI()
-
-projects = [
-    {'project_id':1,},
-    {'project_id':2,},
-    {'project_id':3,}
-]
-
-users = [
-    {'user_id': 1, 'username': 'Sl1ft', 'projects': [1,3]},
-    {'user_id': 2, 'username': 'Yosip', 'projects': [2,3]},
-    {'user_id': 3, 'username': 'Kasha', 'projects': [1,2]},
-]
-
-posts = [
-    {'post_id': 1, 'title': 'News 1', 'body': 'Text1','author': users[1]},
-    {'post_id': 2, 'title': 'News 2', 'body': 'Text2','author': users[2]},
-    {'post_id': 3, 'title': 'News 3', 'body': 'Text3','author': users[0]}
-]
-
-@app.get("/")
-async def home() -> dict[str,str]:
-    return {"data": "message"}
-
-# Тренировочные варианты
-@app.get("/items")
-async def items() -> list[dict]:
-    return posts
-
-@app.get("/items/{post_id}")
-async def items(post_id: int) -> dict:
-    for post in posts:
-        if post['post_id'] == post_id:
-            return post
-
-    raise HTTPException(status_code=404,detail='Post Not Found')
-
-@app.get("/search")
-async def search(post_id: Optional[int] = None) -> dict:
-    if post_id is not None:
-        for post in posts:
-            if post['post_id'] == post_id:
-                return post
-
-        raise HTTPException(status_code=404,detail='Post Not Found')
-
-    else:
-        return {"data":"No post id provided"}
-
-# Конец тренировочных вариантов
 
 @app.get("/issues")
 async def get_issues(project_id: Optional[int] = None, stage: Optional[Stage] = None, con = Depends(get_db)) -> list[Issue] :
     if project_id is not None:
-        if project_id not in [project['project_id'] for project in projects]:
+        if not project_exists(project_id,con):
             raise HTTPException(status_code=404,detail='ProjectNotFound')
     res = fetch_issues(con, project_id, stage)
     return res
@@ -205,14 +182,15 @@ async def get_issue(issue_id: int, con = Depends(get_db)) -> Issue:
     if res is not None:
         return res
 
-    raise HTTPException(status_code=404,detail='Issue Not Found')
+    raise HTTPException(status_code=404,detail='IssueNotFound')
 
 @app.post('/issues', status_code=201)
 async def add_issue(issue: IssueCreate, con = Depends(get_db)) -> Issue:
-    author = next((user for user in users if user['user_id'] == issue.author_id),None)
-    if author is None:
+    if not user_exists(issue.author_id,con):
         raise HTTPException(status_code=404, detail='UserNotFound')
-    if issue.project_id not in author['projects']:
+    if not project_exists(issue.project_id, con):
+        raise HTTPException(status_code=404, detail='ProjectNotFound')
+    if not user_in_project(issue.author_id,issue.project_id,con):
         raise HTTPException(status_code=422, detail='UserNotInProject')
 
 
@@ -228,14 +206,14 @@ async def patch_issue(issue_id: int, patch: IssuePatch, con = Depends(get_db)) -
         raise HTTPException(status_code=422, detail='EmptyBody')
     else:
         if update_data.get('assignee_id') is not None:
-            if update_data['assignee_id'] not in [user['user_id'] for user in users]:
+            if not user_exists(update_data.get('assignee_id'),con):
                 raise HTTPException(status_code=404, detail='UserNotFound')
 
 
         issue = get_issue_by_id(issue_id, con)
         if issue is not None:
             if update_data.get('assignee_id') is not None:
-                if issue.project_id not in next((user['projects'] for user in users if user['user_id'] == update_data['assignee_id']),None):
+                if not user_in_project(update_data.get('assignee_id'), issue.project_id, con):
                     raise HTTPException(status_code=422, detail='UserNotInProject')
             if 'assignee_id' in update_data:
                 issue = update_issue_assignee(issue_id,update_data['assignee_id'],con)

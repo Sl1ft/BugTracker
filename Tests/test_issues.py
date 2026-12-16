@@ -33,7 +33,7 @@ class TestCorrectRequests:
         response = client.get('/issues/9999')
         assert response.status_code == 404
         assert response.json() == {
-      "detail": "Issue Not Found"
+      "detail": "IssueNotFound"
     }
 
     def test_post_issue(self):
