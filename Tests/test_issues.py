@@ -1,6 +1,6 @@
-import copy
 import sqlite3
-from main import app, get_db,dict_factory
+from main import app
+from database import get_db,dict_factory
 import shutil
 import pytest
 from fastapi.testclient import TestClient
