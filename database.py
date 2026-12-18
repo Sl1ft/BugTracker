@@ -2,6 +2,11 @@ import sqlite3
 from models import *
 from datetime import date
 
+
+def dict_factory(cursor, row):
+    fields = [column[0] for column in cursor.description]
+    return {key: value for key, value in zip(fields, row)}
+
 def get_db():
     con = sqlite3.connect('practice.db', check_same_thread=False)
     try:
@@ -11,10 +16,6 @@ def get_db():
         yield con
     finally:
         con.close()
-
-def dict_factory(cursor, row):
-    fields = [column[0] for column in cursor.description]
-    return {key: value for key, value in zip(fields, row)}
 
 def row_to_issue(dct: dict) -> Issue:
     dct2 = {**dct, 'stage': Stage[dct['stage']], 'priority': Priority[dct['priority']]}
