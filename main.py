@@ -1,6 +1,8 @@
 from fastapi import FastAPI, HTTPException
 from fastapi import Depends
-from database import *
+from database import get_db,get_issue_by_id,project_exists,fetch_issues,user_exists,user_in_project,create_issue,update_issue_stage,update_issue_assignee
+from models import Issue,Stage,IssueCreate,IssuePatch
+from typing import Optional
 
 
 app = FastAPI()
